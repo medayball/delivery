@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Order delivered</title>
+<meta name="claude:search" content="A small phone tool for a delivery rider. Save shops and their WhatsApp numbers, enter an order number, and open WhatsApp with a delivered message ready to send.">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#12312b;--line:#b9ccc6;--go:#0b6b4f;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c19;--card:#182a26;--ink:#e6f2ee;--line:#375149;--go:#5ed3a9;--on:#06231a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1c19;--card:#182a26;--ink:#e6f2ee;--line:#375149;--go:#5ed3a9;--on:#06231a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:1.25rem}
+h1{font-size:1.5rem;margin:0 0 1rem}
+label{display:block;margin:.9rem 0 .3rem;font-weight:600}
+input,select,button,.send{width:100%;font:inherit;padding:.75rem;border-radius:.5rem;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.send{display:block;margin-top:1.25rem;text-align:center;text-decoration:none;background:var(--go);color:var(--on);border:0;font-size:1.35rem;font-weight:700;padding:1.2rem}
+details{margin-top:2rem}summary{cursor:pointer;font-weight:600}
+details button{margin-top:.75rem}
+#msg{min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<h1>Order delivered</h1>
+<label for="shop">Snack or restaurant</label>
+<select id="shop"></select>
+<label for="num">Order number</label>
+<input id="num" inputmode="numeric" placeholder="15">
+<a class="send" id="send" target="_blank" rel="noopener" href="#">Delivered</a>
+<button id="copy" type="button" style="margin-top:.75rem">Copy message</button>
+<textarea id="text" readonly dir="rtl" rows="2" hidden style="width:100%;font:inherit;margin-top:.75rem"></textarea>
+<p id="msg" role="status"></p>
+<details id="add">
+<summary>Add a shop</summary>
+<label for="name">Shop name</label>
+<input id="name">
+<label for="phone">WhatsApp number</label>
+<input id="phone" type="tel" placeholder="06 12 34 56 78">
+<button id="save" type="button">Save shop</button>
+<button id="del" type="button">Remove selected shop</button>
+</details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let shops=[];
+try{shops=JSON.parse(localStorage.getItem('shops'))||[]}catch(e){}
+function store(){try{localStorage.setItem('shops',JSON.stringify(shops))}catch(e){$('msg').textContent='This browser could not save your shops.'}}
+function draw(){
+  $('shop').innerHTML='';
+  shops.forEach((s,i)=>$('shop').add(new Option(s.name,i)));
+  if(!shops.length){$('shop').add(new Option('Add a shop below first',''));$('add').open=true}
+}
+$('save').onclick=()=>{
+  const name=$('name').value.trim();
+  let p=$('phone').value.replace(/\D/g,'').replace(/^00/,'');
+  if(p.startsWith('0'))p='212'+p.slice(1);
+  if(!name||p.length<11){$('msg').textContent='Enter a shop name and a full phone number.';return}
+  shops.push({name,phone:p});store();draw();$('shop').value=shops.length-1;
+  $('name').value=$('phone').value='';$('msg').textContent=name+' saved.';
+};
+$('del').onclick=()=>{
+  const i=$('shop').value;if(i==='')return;
+  shops.splice(+i,1);store();draw();$('msg').textContent='Shop removed.';
+};
+$('send').onclick=e=>{
+  const s=shops[$('shop').value],n=$('num').value.trim();
+  if(!s||!n){e.preventDefault();$('msg').textContent='Choose a shop and type the order number.';return}
+  $('send').href='whatsapp://send?phone='+s.phone+'&text='+encodeURIComponent(message(n));
+  $('msg').textContent='If WhatsApp does not open, tap Copy message and paste it in the chat.';
+};
+function message(n){return 'السلام عليكم، الطلب رقم '+n+' وصل للزبون'}
+$('copy').onclick=async()=>{
+  const n=$('num').value.trim();
+  if(!n){$('msg').textContent='Type the order number first.';return}
+  const t=$('text');t.value=message(n);
+  try{await navigator.clipboard.writeText(t.value);$('msg').textContent='Copied. Paste it in the shop’s WhatsApp chat.'}
+  catch(e){t.hidden=false;t.select();$('msg').textContent='Copy the selected text, then paste it in WhatsApp.'}
+};
+draw();
+</script>
+</body>
+</html>
